@@ -1,0 +1,1547 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🐾 宠物进化田园</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Microsoft YaHei', sans-serif; background: #1a2e1a; color: #e8f5e9; min-height: 100vh; }
+
+    /* 顶栏 */
+    #topbar { background: #2e7d32; padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; }
+    #topbar h1 { font-size: 18px; }
+    #topbar .stats { display: flex; gap: 16px; font-size: 14px; }
+
+    /* 导航 */
+    #nav { display: flex; background: #1b5e20; border-bottom: 2px solid #4caf50; overflow-x: auto; }
+    #nav button { flex: 1; min-width: 60px; padding: 10px 6px; border: none; background: transparent; color: #a5d6a7; cursor: pointer; font-size: 13px; transition: all 0.2s; white-space: nowrap; }
+    #nav button.active { background: #4caf50; color: white; font-weight: bold; }
+    #nav button:hover { background: #388e3c; color: white; }
+
+    /* 图鉴 */
+    .dex-tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+    .dex-tab-btn { padding: 6px 14px; border-radius: 20px; border: 1px solid #4caf50; background: transparent; color: #a5d6a7; cursor: pointer; font-size: 13px; }
+    .dex-tab-btn.active { background: #4caf50; color: white; }
+    .dex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+    .dex-card { background: #2e7d32; border-radius: 8px; padding: 12px; text-align: center; border: 1px solid #4caf50; transition: all 0.2s; cursor: pointer; }
+    .dex-card:hover { transform: scale(1.03); border-color: #ffd700; }
+    .dex-card.locked { background: #1a2e1a; border-color: #333; opacity: 0.6; }
+    .dex-card .dex-emoji { font-size: 40px; margin-bottom: 6px; }
+    .dex-card .dex-name { font-size: 13px; font-weight: bold; }
+    .dex-card .dex-meta { font-size: 11px; color: #a5d6a7; margin-top: 3px; }
+    .dex-card .dex-count { display: inline-block; margin-top: 4px; padding: 2px 6px; background: #4caf50; border-radius: 10px; font-size: 10px; }
+    .dex-card.locked .dex-emoji { filter: grayscale(100%); }
+    .progress-text { font-size: 12px; color: #a5d6a7; margin-bottom: 8px; }
+
+    /* 图鉴详情弹窗 */
+    .dex-detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 8px 0; }
+    .dex-tag { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; margin: 2px; }
+    .tag-attack { background: #c62828; }
+    .tag-defense { background: #1565c0; }
+    .tag-skill { background: #6a1b9a; }
+    .tag-special { background: #e65100; }
+
+    /* 主内容 */
+    #main { padding: 16px; max-width: 800px; margin: 0 auto; }
+    .tab { display: none; }
+    .tab.active { display: block; }
+
+    /* 卡片 */
+    .card { background: #1b5e20; border: 1px solid #4caf50; border-radius: 8px; padding: 16px; margin-bottom: 12px; }
+    .card h2 { font-size: 16px; margin-bottom: 10px; border-bottom: 1px solid #4caf50; padding-bottom: 6px; }
+
+    /* 按钮 */
+    .btn { padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: bold; transition: all 0.2s; }
+    .btn-green { background: #4caf50; color: white; }
+    .btn-green:hover { background: #388e3c; }
+    .btn-blue { background: #1976d2; color: white; }
+    .btn-blue:hover { background: #1565c0; }
+    .btn-red { background: #d32f2f; color: white; }
+    .btn-red:hover { background: #b71c1c; }
+    .btn-gold { background: #f9a825; color: #1a1a1a; }
+    .btn-gold:hover { background: #f57f17; }
+    .btn-purple { background: #7b1fa2; color: white; }
+    .btn-purple:hover { background: #6a1b9a; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* 宠物列表 */
+    .pet-card { background: #2e7d32; border-radius: 8px; padding: 12px; margin-bottom: 10px; display: flex; align-items: center; gap: 12px; }
+    .pet-avatar { font-size: 40px; }
+    .pet-info { flex: 1; }
+    .pet-name { font-size: 16px; font-weight: bold; }
+    .pet-meta { font-size: 12px; color: #a5d6a7; }
+    .hp-bar, .exp-bar, .evo-bar { height: 8px; border-radius: 4px; background: #1a2e1a; margin-top: 4px; overflow: hidden; }
+    .hp-fill { height: 100%; background: #f44336; border-radius: 4px; transition: width 0.3s; }
+    .exp-fill { height: 100%; background: #2196f3; border-radius: 4px; transition: width 0.3s; }
+    .evo-fill { height: 100%; background: #9c27b0; border-radius: 4px; transition: width 0.3s; }
+
+    /* 农田格 */
+    #farm-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+    .plot { aspect-ratio: 1; border-radius: 8px; border: 2px solid #4caf50; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; font-size: 28px; }
+    .plot:hover { transform: scale(1.05); }
+    .plot.locked { background: #333; border-color: #555; cursor: not-allowed; font-size: 20px; }
+    .plot.empty { background: #3e2723; }
+    .plot.planted { background: #1b5e20; }
+    .plot.watered { background: #0d47a1; }
+    .plot.ready { background: #f9a825; border-color: #ff8f00; }
+    .plot .plot-label { font-size: 9px; color: rgba(255,255,255,0.7); margin-top: 2px; }
+
+    /* 战斗 */
+    #battle-area { position: relative; }
+    .battle-stage { display: flex; align-items: center; justify-content: space-around; padding: 16px 8px; background: linear-gradient(135deg,#0a1a0a,#1a2e1a,#0d1f0d); border-radius: 12px; margin-bottom: 10px; min-height: 160px; position: relative; overflow: hidden; }
+    .battle-stage::before { content:''; position:absolute; inset:0; background: repeating-linear-gradient(0deg,transparent,transparent 40px,rgba(76,175,80,0.05) 40px,rgba(76,175,80,0.05) 41px); pointer-events:none; }
+    .fighter-box { text-align: center; flex: 1; position: relative; }
+    .fighter-avatar { font-size: 64px; display: inline-block; transition: transform 0.1s; line-height: 1; }
+    .fighter-name { font-size: 13px; font-weight: bold; margin-top: 6px; }
+    .fighter-hp { font-size: 11px; color: #a5d6a7; }
+    .vs-badge { font-size: 24px; font-weight: bold; color: #ffd700; text-shadow: 0 0 10px #ffd700; flex-shrink: 0; }
+    /* 攻击动画 */
+    @keyframes attack-right { 0%{transform:translateX(0) scale(1)} 30%{transform:translateX(30px) scale(1.2)} 60%{transform:translateX(-5px) scale(0.95)} 100%{transform:translateX(0) scale(1)} }
+    @keyframes attack-left  { 0%{transform:translateX(0) scale(1)} 30%{transform:translateX(-30px) scale(1.2)} 60%{transform:translateX(5px) scale(0.95)} 100%{transform:translateX(0) scale(1)} }
+    @keyframes shake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-8px) rotate(-3deg)} 40%{transform:translateX(8px) rotate(3deg)} 60%{transform:translateX(-6px)} 80%{transform:translateX(6px)} }
+    @keyframes float-up { 0%{opacity:1;transform:translateY(0) scale(1)} 100%{opacity:0;transform:translateY(-60px) scale(1.4)} }
+    @keyframes pulse-green { 0%,100%{box-shadow:none} 50%{box-shadow:0 0 20px rgba(76,175,80,0.8)} }
+    @keyframes heal-pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.1);filter:brightness(1.5)} }
+    .anim-attack-right { animation: attack-right 0.4s ease; }
+    .anim-attack-left  { animation: attack-left  0.4s ease; }
+    .anim-shake        { animation: shake        0.4s ease; }
+    .anim-heal         { animation: heal-pulse   0.6s ease; }
+    /* 飘字伤害 */
+    .dmg-float { position: absolute; font-size: 22px; font-weight: bold; pointer-events: none; animation: float-up 1s ease forwards; z-index: 10; text-shadow: 0 2px 4px rgba(0,0,0,0.8); }
+    .dmg-float.player { color: #4caf50; left: 55%; }
+    .dmg-float.monster { color: #f44336; left: 15%; }
+    .dmg-float.heal { color: #69f0ae; }
+    /* 战斗log */
+    #battle-log { background: #0a0a0a; border-radius: 8px; padding: 10px 12px; height: 110px; overflow-y: auto; font-size: 12px; font-family: monospace; }
+    #battle-log p { margin: 2px 0; }
+    #battle-log .player-action { color: #4caf50; }
+    #battle-log .monster-action { color: #f44336; }
+    #battle-log .system { color: #ffc107; }
+    /* HP恢复指示 */
+    .regen-hint { font-size: 11px; color: #69f0ae; text-align:center; margin-top:4px; }
+    /* 炼药系统 */
+    .recipe-card { background: #2e3e1a; border: 1px solid #8bc34a; border-radius: 8px; padding: 12px; margin-bottom: 8px; }
+    .recipe-title { font-weight: bold; font-size: 14px; margin-bottom: 6px; }
+    .recipe-ingredients { font-size: 12px; color: #a5d6a7; margin-bottom: 8px; }
+    .potion-badge { display:inline-block; padding:3px 10px; border-radius:12px; font-size:12px; font-weight:bold; }
+    .potion-hp { background:#1b5e20; color:#69f0ae; }
+    .potion-atk { background:#b71c1c; color:#ff8a80; }
+    .potion-def { background:#0d47a1; color:#82b1ff; }
+    .potion-full { background:#4a148c; color:#e040fb; }
+
+    /* 地图 */
+    .map-area { background: #2e7d32; border-radius: 10px; padding: 16px; margin-bottom: 10px; display: flex; align-items: center; gap: 16px; }
+    .map-emoji { font-size: 48px; }
+    .map-info { flex: 1; }
+    .map-name { font-size: 16px; font-weight: bold; }
+    .map-desc { font-size: 12px; color: #a5d6a7; margin: 4px 0; }
+
+    /* 进度条标签 */
+    .stat-row { display: flex; justify-content: space-between; padding: 4px 0; font-size: 13px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: bold; }
+    .badge-none { background: #555; }
+    .badge-first { background: #4caf50; }
+    .badge-second { background: #1976d2; }
+    .badge-final { background: #e65100; }
+    .badge-rare { background: #7b1fa2; }
+
+    /* 消息 */
+    #msg { position: fixed; top: 70px; right: 16px; max-width: 300px; z-index: 999; }
+    .msg-item { background: #1b5e20; border: 1px solid #4caf50; border-radius: 8px; padding: 10px 14px; margin-bottom: 8px; font-size: 13px; animation: slideIn 0.3s; }
+    @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+    /* 弹窗 */
+    .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 1000; align-items: center; justify-content: center; }
+    .modal.open { display: flex; }
+    .modal-box { background: #1b5e20; border: 2px solid #4caf50; border-radius: 12px; padding: 24px; max-width: 400px; width: 90%; max-height: 80vh; overflow-y: auto; }
+    .modal-box h3 { margin-bottom: 16px; font-size: 18px; }
+
+    /* 标签选择行 */
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+    select { background: #1a2e1a; color: #e8f5e9; border: 1px solid #4caf50; border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .divider { border-top: 1px solid #4caf50; margin: 10px 0; }
+  </style>
+</head>
+<body>
+
+<div id="topbar">
+  <h1>🐾 宠物进化田园</h1>
+  <div class="stats">
+    <span>🪙 <span id="gold">500</span></span>
+    <span>💎 <span id="gems">10</span></span>
+    <span>Lv.<span id="plevel">1</span></span>
+  </div>
+</div>
+
+<div id="nav">
+  <button class="active" onclick="showTab('pets')">🥚 宠物</button>
+  <button onclick="showTab('farm')">🌱 农田</button>
+  <button onclick="showTab('map')">🗺️ 地图</button>
+  <button onclick="showTab('alchemy')">💊 炼药</button>
+  <button onclick="showTab('dex')">📖 图鉴</button>
+  <button onclick="showTab('profile')">👤 我的</button>
+</div>
+
+<div id="main">
+
+  <!-- 宠物 Tab -->
+  <div id="tab-pets" class="tab active">
+    <div class="card">
+      <h2>🥚 购买宠物蛋</h2>
+      <div class="btn-row">
+        <button class="btn btn-green" onclick="buyEgg('COMMON')">普通蛋 🪙100</button>
+        <button class="btn btn-blue" onclick="buyEgg('RARE')">稀有蛋 🪙500</button>
+        <button class="btn btn-purple" onclick="buyEgg('SPECIAL')">特殊蛋 🪙1000</button>
+      </div>
+    </div>
+    <div id="pet-list"></div>
+  </div>
+
+  <!-- 农田 Tab -->
+  <div id="tab-farm" class="tab">
+    <div class="card">
+      <h2>🌾 我的农田 (<span id="farm-unlocked">4</span>/16 已解锁)</h2>
+      <div id="farm-grid"></div>
+      <div class="btn-row">
+        <button class="btn btn-blue" onclick="waterAll()">💧 一键浇水</button>
+        <button class="btn btn-gold" onclick="harvestAll()">🌾 一键收割</button>
+        <button class="btn btn-green" onclick="unlockPlot()">🔓 解锁格子 🪙200</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>🛒 种子商店</h2>
+      <div class="btn-row" id="seed-shop"></div>
+    </div>
+  </div>
+
+  <!-- 地图 Tab -->
+  <div id="tab-map" class="tab">
+    <div class="card">
+      <h2>🗺️ 地图探索</h2>
+      <div id="map-areas"></div>
+    </div>
+  </div>
+
+  <!-- 炼药 Tab -->
+  <div id="tab-alchemy" class="tab">
+    <div class="card">
+      <h2>💊 炼药工坊</h2>
+      <p style="font-size:12px;color:#a5d6a7;margin-bottom:12px">用农田收割的作物合成药品，战斗中或战斗后使用。</p>
+      <div id="alchemy-recipes"></div>
+    </div>
+    <div class="card">
+      <h2>🎒 药品库</h2>
+      <div id="potion-stock"></div>
+    </div>
+  </div>
+
+  <!-- 图鉴 Tab -->
+  <div id="tab-dex" class="tab">
+    <div class="card">
+      <h2>📖 图鉴</h2>
+      <div class="dex-tabs">
+        <button class="dex-tab-btn active" onclick="showDexTab('pet', this)">🐾 宠物</button>
+        <button class="dex-tab-btn" onclick="showDexTab('monster', this)">👾 怪物</button>
+        <button class="dex-tab-btn" onclick="showDexTab('crop', this)">🌱 农作物</button>
+        <button class="dex-tab-btn" onclick="showDexTab('map', this)">🗺️ 地图</button>
+        <button class="dex-tab-btn" onclick="showDexTab('egg', this)">🥚 宠物蛋</button>
+      </div>
+      <div id="dex-content"></div>
+    </div>
+  </div>
+
+  <!-- 我的 Tab -->
+  <div id="tab-profile" class="tab">
+    <div class="card">
+      <h2>👤 玩家信息</h2>
+      <div id="profile-info"></div>
+    </div>
+    <div class="card">
+      <h2>🎒 背包</h2>
+      <div id="inventory-list"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- 消息通知 -->
+<div id="msg"></div>
+
+<!-- 农田操作弹窗 -->
+<div id="plot-modal" class="modal">
+  <div class="modal-box">
+    <h3 id="plot-modal-title">农田操作</h3>
+    <div id="plot-modal-content"></div>
+    <div class="btn-row" style="margin-top:16px">
+      <button class="btn btn-red" onclick="closeModal('plot-modal')">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 战斗弹窗 -->
+<div id="battle-modal" class="modal">
+  <div class="modal-box" style="max-width:540px;background:#0d1a0d">
+    <h3 style="text-align:center;margin-bottom:10px" id="battle-title">⚔️ 战斗！</h3>
+    <!-- 战斗舞台 -->
+    <div class="battle-stage" id="battle-stage">
+      <!-- 玩家侧 -->
+      <div class="fighter-box" id="player-fighter">
+        <div class="fighter-avatar" id="player-avatar">🐾</div>
+        <div class="fighter-name" id="battle-pet-name">我的宠物</div>
+        <div class="hp-bar" style="margin-top:6px"><div class="hp-fill" id="player-hp-bar" style="width:100%;background:#4caf50"></div></div>
+        <div class="fighter-hp" id="player-hp-text">HP: --/--</div>
+      </div>
+      <div class="vs-badge">VS</div>
+      <!-- 怪物侧 -->
+      <div class="fighter-box" id="monster-fighter">
+        <div class="fighter-avatar" id="monster-avatar">👾</div>
+        <div class="fighter-name" id="monster-name">???</div>
+        <div class="hp-bar" style="margin-top:6px"><div class="hp-fill" id="monster-hp-bar" style="width:100%;background:#f44336"></div></div>
+        <div class="fighter-hp" id="monster-hp-text">HP: --/--</div>
+      </div>
+    </div>
+    <!-- 战斗记录 -->
+    <div id="battle-log"></div>
+    <!-- 操作按钮 -->
+    <div class="btn-row" style="margin-top:10px;flex-wrap:wrap">
+      <button class="btn btn-blue" id="btn-next-round" onclick="battleNextRound()">▶ 开始战斗</button>
+      <button class="btn btn-gold" id="btn-use-potion" onclick="usePotionInBattle()" style="display:none">💊 使用药品</button>
+      <button class="btn" style="background:#555;color:white" onclick="battleSkip()">⏩ 快速结束</button>
+      <button class="btn btn-green" id="btn-battle-close" style="display:none" onclick="closeBattle()">✅ 确认结算</button>
+    </div>
+  </div>
+</div>
+
+<!-- 宠物详情弹窗 -->
+<div id="pet-detail-modal" class="modal">
+  <div class="modal-box">
+    <h3 id="pet-detail-title">宠物详情</h3>
+    <div id="pet-detail-content"></div>
+    <div class="btn-row" style="margin-top:16px">
+      <button class="btn btn-red" onclick="closeModal('pet-detail-modal')">关闭</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==================== 游戏数据 ====================
+const SPECIES_DATA = {
+  fire_rabbit:   { name:'火焰兔',    emoji:'🐰', skill:'火焰踢',    atk:20, type:'attack'  },
+  water_turtle:  { name:'水晶龟',    emoji:'🐢', skill:'水盾术',    atk:5,  type:'defense' },
+  wind_bird:     { name:'疾风鸟',    emoji:'🐦', skill:'疾风爪',    atk:18, type:'attack'  },
+  earth_bear:    { name:'岩石熊',    emoji:'🐻', skill:'岩石冲击',  atk:25, type:'attack'  },
+  thunder_fox:   { name:'雷电狐',    emoji:'🦊', skill:'雷牙',      atk:35, type:'attack'  },
+  ice_wolf:      { name:'冰霜狼',    emoji:'🐺', skill:'冰吼',      atk:30, type:'attack'  },
+  shadow_cat:    { name:'暗影猫',    emoji:'🐱', skill:'暗影突袭',  atk:40, type:'attack'  },
+  crystal_deer:  { name:'水晶鹿',    emoji:'🦌', skill:'水晶光束',  atk:28, type:'special' },
+  dragon_pup:    { name:'小龙崽',    emoji:'🐲', skill:'龙息',      atk:60, type:'attack'  },
+  phoenix_chick: { name:'凤凰幼鸟',  emoji:'🦅', skill:'凤凰火焰',  atk:55, type:'attack'  },
+  unicorn_foal:  { name:'独角马驹',  emoji:'🦄', skill:'圣矛',      atk:50, type:'attack'  },
+};
+const EGG_SPECIES = {
+  COMMON:  ['fire_rabbit','water_turtle','wind_bird','earth_bear'],
+  RARE:    ['thunder_fox','ice_wolf','shadow_cat','crystal_deer'],
+  SPECIAL: ['dragon_pup','phoenix_chick','unicorn_foal'],
+};
+const EGG_PRICE = { COMMON:100, RARE:500, SPECIAL:1000 };
+const EGG_HATCH_MS = { COMMON: 60000, RARE: 180000, SPECIAL: 600000 }; // 简化：1/3/10分钟
+const EGG_NAMES = { COMMON:'普通蛋', RARE:'稀有蛋', SPECIAL:'特殊蛋' };
+
+const CROPS = [
+  { id:'fire_pepper',   name:'火辣椒', type:'ATTACK',  yield:3, price:30,  emoji:'🌶️', desc:'增强攻击' },
+  { id:'iron_thorn',    name:'铁荆棘', type:'ATTACK',  yield:5, price:50,  emoji:'🌿', desc:'大幅提升力量' },
+  { id:'gold_shield',   name:'金盾菇', type:'DEFENSE', yield:3, price:30,  emoji:'🍄', desc:'增强防御' },
+  { id:'hard_wall',     name:'坚壁草', type:'DEFENSE', yield:6, price:60,  emoji:'🌾', desc:'大幅提升耐力' },
+  { id:'lingzhi',       name:'灵芝',   type:'SKILL',   yield:2, price:80,  emoji:'🍀', desc:'解锁技能' },
+  { id:'starlight',     name:'星光花', type:'SKILL',   yield:4, price:120, emoji:'🌸', desc:'提升技能熟练度' },
+];
+
+const MONSTERS = [
+  // ===== 新手森林 (推荐Lv1-8) =====
+  { id:'wild_rabbit',    name:'野生兔子',   emoji:'🐇', level:1,  hp:60,   atk:10, def:2,  spd:12, exp:25,  gold:12,  map:'forest_1' },
+  { id:'forest_boar',   name:'野猪',       emoji:'🐗', level:2,  hp:90,   atk:14, def:5,  spd:8,  exp:40,  gold:18,  map:'forest_1' },
+  { id:'stone_crab',    name:'石甲蟹',     emoji:'🦀', level:3,  hp:130,  atk:16, def:12, spd:4,  exp:65,  gold:30,  map:'forest_1' },
+  { id:'green_snake',   name:'绿林蛇',     emoji:'🐍', level:4,  hp:100,  atk:20, def:6,  spd:16, exp:80,  gold:35,  map:'forest_1' },
+  { id:'wolf_pup',      name:'幼狼',       emoji:'🐺', level:5,  hp:160,  atk:22, def:8,  spd:14, exp:100, gold:45,  map:'forest_1' },
+  { id:'giant_spider',  name:'巨型蜘蛛',   emoji:'🕷️', level:6,  hp:140,  atk:25, def:7,  spd:18, exp:120, gold:50,  map:'forest_1' },
+  { id:'forest_golem',  name:'树桩傀儡',   emoji:'🪵', level:8,  hp:250,  atk:28, def:18, spd:3,  exp:160, gold:70,  map:'forest_1' },
+  // ===== 炎热沙漠 (推荐Lv5-15) =====
+  { id:'sand_snake',    name:'沙漠游蛇',   emoji:'🐍', level:5,  hp:120,  atk:28, def:5,  spd:20, exp:130, gold:55,  map:'desert_1' },
+  { id:'desert_rat',    name:'沙漠鼠',     emoji:'🐀', level:6,  hp:90,   atk:30, def:4,  spd:22, exp:110, gold:45,  map:'desert_1' },
+  { id:'sand_scorpion', name:'沙漠蝎',     emoji:'🦂', level:8,  hp:200,  atk:35, def:10, spd:12, exp:190, gold:80,  map:'desert_1' },
+  { id:'cactus_golem',  name:'仙人掌怪',   emoji:'🌵', level:10, hp:280,  atk:32, def:20, spd:5,  exp:240, gold:100, map:'desert_1' },
+  { id:'sand_worm',     name:'沙地蠕虫',   emoji:'🪱', level:12, hp:350,  atk:40, def:12, spd:8,  exp:300, gold:130, map:'desert_1' },
+  { id:'desert_phoenix',name:'沙漠火鸟',   emoji:'🦅', level:14, hp:320,  atk:50, def:15, spd:25, exp:380, gold:160, map:'desert_1' },
+  // ===== 险峻山岭 (推荐Lv12-25) =====
+  { id:'rock_lizard',   name:'岩石蜥蜴',   emoji:'🦎', level:12, hp:280,  atk:42, def:18, spd:10, exp:280, gold:110, map:'mountain_1' },
+  { id:'mountain_eagle',name:'山岭雄鹰',   emoji:'🦅', level:14, hp:260,  atk:55, def:12, spd:28, exp:340, gold:140, map:'mountain_1' },
+  { id:'mountain_bear', name:'山岭熊',     emoji:'🐻', level:15, hp:500,  atk:55, def:28, spd:6,  exp:450, gold:190, map:'mountain_1' },
+  { id:'stone_troll',   name:'石头巨魔',   emoji:'👹', level:18, hp:650,  atk:65, def:35, spd:4,  exp:580, gold:240, map:'mountain_1' },
+  { id:'ice_dragon',    name:'幼冰龙',     emoji:'🐉', level:22, hp:900,  atk:80, def:40, spd:15, exp:800, gold:350, map:'mountain_1' },
+  { id:'ancient_golem', name:'远古傀儡',   emoji:'🗿', level:25, hp:1200, atk:90, def:50, spd:2,  exp:1000,gold:500, map:'mountain_1' },
+];
+
+const MAPS = [
+  { id:'forest_1',  name:'新手森林', emoji:'🌲', terrain:'forest',   minLevel:1,  desc:'宁静的森林，适合初学者' },
+  { id:'desert_1',  name:'炎热沙漠', emoji:'🏜️', terrain:'desert',   minLevel:5,  desc:'灼热沙漠，多种危险生物' },
+  { id:'mountain_1',name:'险峻山岭', emoji:'⛰️', terrain:'mountain', minLevel:12, desc:'强大的山岭生物守护稀有资源' },
+];
+
+// ==================== 游戏状态 ====================
+let G = loadGame() || {
+  player: { id: uid(), name:'冒险者', gold:500, gems:10, level:1, exp:0, totalBattles:0, totalWins:0, activePetId:null, unlockedMaps:['forest_1'], inventory:{} },
+  pets: [],
+  farm: { unlocked:4, plots: Array.from({length:16}, (_,i) => ({ idx:i, status:'empty', cropId:null, plantTime:0, waterTime:0 })) },
+  dex: { defeatedMonsters:{}, harvestedCrops:{}, boughtEggs:{}, exploredMaps:{} },
+};
+// 兼容旧存档缺少 dex 字段
+if (!G.dex) G.dex = { defeatedMonsters:{}, harvestedCrops:{}, boughtEggs:{}, exploredMaps:{} };
+
+// 当前战斗状态
+let battleState = null;
+
+function uid() { return Math.random().toString(36).substr(2,9); }
+
+function saveGame() { localStorage.setItem('pet_evolution_farm', JSON.stringify(G)); }
+
+function loadGame() {
+  try { return JSON.parse(localStorage.getItem('pet_evolution_farm')); } catch(e) { return null; }
+}
+
+// ==================== 消息提示 ====================
+function toast(msg, type='info') {
+  const el = document.getElementById('msg');
+  const item = document.createElement('div');
+  item.className = 'msg-item';
+  item.style.borderColor = type==='error'?'#f44336':type==='success'?'#4caf50':'#ffc107';
+  item.textContent = msg;
+  el.appendChild(item);
+  setTimeout(() => item.remove(), 3000);
+}
+
+// ==================== 宠物系统 ====================
+function buyEgg(type) {
+  const price = EGG_PRICE[type];
+  if (G.player.gold < price) { toast(`金币不足！需要 ${price} 金币`, 'error'); return; }
+  G.player.gold -= price;
+  const egg = {
+    id: uid(), name: EGG_NAMES[type], species: 'egg_' + type.toLowerCase(),
+    eggType: type, evolutionStage: 'NONE', level: 1, exp: 0, evoPoints: 0,
+    isHatched: false, hatchTime: Date.now() + EGG_HATCH_MS[type],
+    stats: { str:10, agi:10, int:10, end:10, hp:100, maxHp:100, atk:15, def:5, spd:10 },
+    skill: { name:'基础攻击', proficiency:0, damage:10, type:'attack' },
+    feedHistory: { ATTACK:0, DEFENSE:0, SKILL:0 },
+    battles:0, wins:0,
+    skillSlots:2
+  };
+  // 稀有蛋和特殊蛋属性加成
+  if (type === 'RARE') { Object.keys(egg.stats).forEach(k => { if(typeof egg.stats[k]==='number') egg.stats[k] += 10; }); egg.stats.maxHp = egg.stats.hp; }
+  if (type === 'SPECIAL') { Object.keys(egg.stats).forEach(k => { if(typeof egg.stats[k]==='number') egg.stats[k] += 25; }); egg.stats.maxHp = egg.stats.hp; }
+
+  G.pets.push(egg);
+  G.player.activePetId = G.player.activePetId || egg.id;
+  // 图鉴：记录购蛋
+  G.dex.boughtEggs[type] = (G.dex.boughtEggs[type]||0) + 1;
+  saveGame(); renderAll();
+  toast(`购买了 ${EGG_NAMES[type]}！孵化中...`, 'success');
+}
+
+function hatchEgg(petId) {
+  const pet = G.pets.find(p => p.id === petId);
+  if (!pet || pet.isHatched) return;
+  if (Date.now() < pet.hatchTime) {
+    const left = Math.ceil((pet.hatchTime - Date.now()) / 1000);
+    toast(`还需 ${left} 秒才能孵化！`, 'error'); return;
+  }
+  const species = pickRandom(EGG_SPECIES[pet.eggType]);
+  const sd = SPECIES_DATA[species];
+  pet.species = species;
+  pet.name = sd.name;
+  pet.isHatched = true;
+  pet.hatchTime = 0;
+  pet.skill = { name: sd.skill, proficiency: 0, damage: sd.atk, type: sd.type };
+  // 随机属性 ±10%
+  ['str','agi','int','end','hp','atk','def','spd'].forEach(k => {
+    const v = pet.stats[k] || 10;
+    pet.stats[k] = Math.max(1, v + Math.floor((Math.random()-0.5)*v*0.2));
+  });
+  pet.stats.maxHp = pet.stats.hp;
+  saveGame(); renderAll();
+  toast(`🎉 ${sd.name} 孵化成功！`, 'success');
+}
+
+function feedPet(petId, cropId) {
+  const pet = G.pets.find(p => p.id === petId);
+  if (!pet || !pet.isHatched) { toast('宠物未孵化', 'error'); return; }
+  const crop = CROPS.find(c => c.id === cropId);
+  if (!crop) return;
+  const count = G.player.inventory[cropId] || 0;
+  if (count <= 0) { toast(`没有 ${crop.name}！`, 'error'); return; }
+  G.player.inventory[cropId]--;
+  if (G.player.inventory[cropId] <= 0) delete G.player.inventory[cropId];
+
+  pet.feedHistory[crop.type] = (pet.feedHistory[crop.type]||0) + 1;
+  pet.evoPoints += 2;
+  switch(crop.type) {
+    case 'ATTACK': pet.stats.atk += 1; pet.stats.str += 1; break;
+    case 'DEFENSE': pet.stats.def += 1; pet.stats.end += 1; break;
+    case 'SKILL': pet.stats.int += 1; pet.skill.proficiency = Math.min(100, pet.skill.proficiency + 5); break;
+  }
+  checkEvolve(petId);
+  saveGame(); renderAll();
+  toast(`${pet.name} 吃了 ${crop.emoji}${crop.name}，属性提升！`, 'success');
+}
+
+function checkEvolve(petId) {
+  const pet = G.pets.find(p => p.id === petId);
+  if (!pet || !pet.isHatched) return;
+  const stageReq = { NONE:{level:3, evo:20, battles:3}, FIRST:{level:8, evo:80, battles:10}, SECOND:{level:15, evo:200, battles:25} };
+  const next = { NONE:'FIRST', FIRST:'SECOND', SECOND:'FINAL' };
+  if (!(pet.evolutionStage in stageReq)) return;
+  const req = stageReq[pet.evolutionStage];
+  if (pet.level >= req.level && pet.evoPoints >= req.evo && pet.battles >= req.battles) {
+    // 稀有进化检查
+    if (pet.evolutionStage === 'FINAL' && pet.eggType === 'RARE') {
+      const dom = dominantFeed(pet);
+      if (dom === 'SKILL' && pet.wins >= 30 && pet.evoPoints >= 800) {
+        evolve(petId, 'RARE'); return;
+      }
+    }
+    evolve(petId, next[pet.evolutionStage]);
+  }
+}
+
+function evolve(petId, newStage) {
+  const pet = G.pets.find(p => p.id === petId);
+  if (!pet) return;
+  const mul = { FIRST:1, SECOND:3, FINAL:8, RARE:15 }[newStage] || 1;
+  const dom = dominantFeed(pet);
+  pet.stats.str += 5*mul + (dom==='ATTACK'?10*mul:0);
+  pet.stats.agi += 5*mul;
+  pet.stats.int += 5*mul + (dom==='SKILL'?15*mul:0);
+  pet.stats.end += 5*mul + (dom==='DEFENSE'?10*mul:0);
+  pet.stats.maxHp += 50*mul + (dom==='DEFENSE'?100*mul:0);
+  pet.stats.hp = pet.stats.maxHp;
+  pet.stats.atk += 8*mul + (dom==='ATTACK'?15*mul:0);
+  pet.stats.def += 3*mul + (dom==='DEFENSE'?10*mul:0);
+  pet.evolutionStage = newStage;
+  pet.evoPoints = 0;
+  if (pet.skillSlots < 6) pet.skillSlots++;
+  toast(`🌟 ${pet.name} 进化到 ${newStage} 阶段！`, 'success');
+}
+
+function dominantFeed(pet) {
+  const h = pet.feedHistory;
+  return Object.entries(h).sort((a,b)=>b[1]-a[1])[0]?.[0] || 'ATTACK';
+}
+
+function pickRandom(arr) { return arr[Math.floor(Math.random()*arr.length)]; }
+
+function evoColor(stage) {
+  return { NONE:'badge-none', FIRST:'badge-first', SECOND:'badge-second', FINAL:'badge-final', RARE:'badge-rare' }[stage] || 'badge-none';
+}
+
+function expToNextLevel(lv) { return lv * 100 + lv * lv * 10; }
+function evoProgress(pet) {
+  const req = { NONE:{level:5,evo:50,battles:5}, FIRST:{level:15,evo:200,battles:20}, SECOND:{level:30,evo:500,battles:50}, FINAL:{level:30,evo:800,battles:30} };
+  const r = req[pet.evolutionStage];
+  if (!r) return 100;
+  return Math.min(100, Math.round(((pet.level/r.level)+(pet.evoPoints/r.evo)+(pet.battles/r.battles))/3*100));
+}
+
+// ==================== 农田系统 ====================
+function plant(plotIdx, cropId) {
+  const plot = G.farm.plots[plotIdx];
+  const crop = CROPS.find(c => c.id === cropId);
+  if (!crop) return;
+  const seedKey = cropId + '_seed';
+  if (!(G.player.inventory[seedKey] > 0)) { toast('没有种子！', 'error'); return; }
+  G.player.inventory[seedKey]--;
+  if (!G.player.inventory[seedKey]) delete G.player.inventory[seedKey];
+  plot.status = 'planted'; plot.cropId = cropId; plot.plantTime = Date.now(); plot.waterTime = 0;
+  saveGame(); renderFarm(); closeModal('plot-modal');
+  toast(`种下了 ${crop.emoji}${crop.name}！`, 'success');
+}
+
+function water(plotIdx) {
+  const plot = G.farm.plots[plotIdx];
+  if (plot.status !== 'planted') { toast('请先种植作物', 'error'); return; }
+  plot.status = 'watered'; plot.waterTime = Date.now();
+  saveGame(); renderFarm(); closeModal('plot-modal');
+  toast('浇水完成！', 'success');
+}
+
+function waterAll() {
+  let cnt = 0;
+  G.farm.plots.slice(0, G.farm.unlocked).forEach((p,i) => {
+    if (p.status === 'planted') { water(i); cnt++; }
+  });
+  if (cnt === 0) toast('没有需要浇水的格子', 'error');
+}
+
+function checkPlotReady(plot) {
+  if (plot.status !== 'watered' || !plot.cropId) return false;
+  const crop = CROPS.find(c => c.id === plot.cropId);
+  if (!crop) return false;
+  const growMs = crop.price * 1000; // 简化：价格*1秒
+  return Date.now() - plot.waterTime >= growMs;
+}
+
+function updatePlotStatus() {
+  G.farm.plots.forEach(p => {
+    if (p.status === 'watered' && checkPlotReady(p)) p.status = 'ready';
+  });
+}
+
+function harvest(plotIdx) {
+  updatePlotStatus();
+  const plot = G.farm.plots[plotIdx];
+  if (plot.status !== 'ready') { toast('作物还没成熟！', 'error'); return; }
+  const crop = CROPS.find(c => c.id === plot.cropId);
+  if (crop) {
+    G.player.inventory[crop.id] = (G.player.inventory[crop.id]||0) + crop.yield;
+    // 图鉴：记录收割
+    G.dex.harvestedCrops[crop.id] = (G.dex.harvestedCrops[crop.id]||0) + crop.yield;
+    toast(`收获了 ${crop.yield} 个 ${crop.emoji}${crop.name}！`, 'success');
+  }
+  plot.status = 'empty'; plot.cropId = null; plot.plantTime = 0; plot.waterTime = 0;
+  saveGame(); renderFarm(); closeModal('plot-modal');
+}
+
+function harvestAll() {
+  updatePlotStatus();
+  let cnt = 0;
+  G.farm.plots.forEach((_,i) => {
+    if (G.farm.plots[i].status === 'ready') { harvest(i); cnt++; }
+  });
+  if (cnt === 0) toast('没有成熟的作物', 'error');
+  else { saveGame(); renderFarm(); }
+}
+
+function unlockPlot() {
+  if (G.farm.unlocked >= 16) { toast('农田已全部解锁', 'error'); return; }
+  if (G.player.gold < 200) { toast('金币不足 200', 'error'); return; }
+  G.player.gold -= 200;
+  G.farm.unlocked++;
+  saveGame(); renderFarm(); renderTopbar();
+  toast(`解锁了第 ${G.farm.unlocked} 块农田！`, 'success');
+}
+
+function buySeed(cropId) {
+  const crop = CROPS.find(c => c.id === cropId);
+  const cost = crop.price * 3;
+  if (G.player.gold < cost) { toast(`金币不足 ${cost}`, 'error'); return; }
+  G.player.gold -= cost;
+  G.player.inventory[cropId+'_seed'] = (G.player.inventory[cropId+'_seed']||0) + 3;
+  saveGame(); renderAll();
+  toast(`购买了 3 颗 ${crop.emoji}${crop.name}种子！`, 'success');
+}
+
+// ==================== 战斗系统 ====================
+
+// 动画：攻击/受击
+function animAttack(side) { // side: 'player'|'monster'
+  const el = document.getElementById(side === 'player' ? 'player-avatar' : 'monster-avatar');
+  const dmgEl = document.getElementById(side === 'player' ? 'monster-avatar' : 'player-avatar');
+  el.classList.remove('anim-attack-right','anim-attack-left');
+  dmgEl.classList.remove('anim-shake');
+  void el.offsetWidth;
+  el.classList.add(side === 'player' ? 'anim-attack-right' : 'anim-attack-left');
+  setTimeout(() => {
+    dmgEl.classList.add('anim-shake');
+    setTimeout(() => { el.classList.remove('anim-attack-right','anim-attack-left'); dmgEl.classList.remove('anim-shake'); }, 400);
+  }, 200);
+}
+
+// 飘字伤害
+function floatDmg(side, text, isHeal) {
+  const stage = document.getElementById('battle-stage');
+  const el = document.createElement('div');
+  el.className = `dmg-float ${isHeal?'heal':side}`;
+  el.textContent = isHeal ? `+${text}💚` : `-${text}`;
+  el.style.top = (Math.random() * 30 + 20) + 'px';
+  stage.appendChild(el);
+  setTimeout(() => el.remove(), 1000);
+}
+
+function startBattle(mapId) {
+  const pet = G.pets.find(p => p.id === G.player.activePetId);
+  if (!pet || !pet.isHatched) { toast('请先孵化宠物并设为出战', 'error'); return; }
+  if (pet.stats.hp <= 0) { toast('宠物已濒死，请先使用治疗药水！', 'error'); return; }
+  const mapMonsters = MONSTERS.filter(m => m.map === mapId);
+  if (!mapMonsters.length) { toast('此地图暂无怪物', 'error'); return; }
+  const monster = mapMonsters[Math.floor(Math.random()*mapMonsters.length)];
+
+  // 以宠物当前HP（持久化）作为起始
+  const rounds = [];
+  let pHp = pet.stats.hp;   // 使用当前HP，非满血
+  let mHp = monster.hp;
+  const playerFirst = pet.stats.spd >= (monster.spd || monster.level * 3);
+
+  for (let i = 0; i < 30 && pHp > 0 && mHp > 0; i++) {
+    const useSkill = i % 3 === 0;
+    let pDmg = 0, mDmg = 0, action = 'attack', skillName = null;
+    if (useSkill && pet.skill.damage > 0) {
+      const profBonus = pet.skill.proficiency * 0.15;
+      pDmg = Math.max(2, Math.round(pet.skill.damage + pet.stats.atk * 0.6 + profBonus - monster.def * 0.4));
+      skillName = pet.skill.name;
+      action = 'skill';
+    } else {
+      pDmg = Math.max(2, Math.round(pet.stats.atk * 0.8 - monster.def * 0.4));
+    }
+    // 怪物伤害：基础伤害 + 随机浮动5%，最低保证2点（不可避免的伤害）
+    const rawMDmg = Math.round(monster.atk * 0.85 - pet.stats.def * 0.4);
+    mDmg = Math.max(2, rawMDmg + Math.floor(Math.random() * 5));
+    // 回合逻辑：双方都会受伤（除非一方当回合死亡）
+    if (playerFirst) {
+      mHp -= pDmg;
+      pHp -= mDmg; // 怪物无论是否死亡都会造成余势伤害（惯性反击）
+    } else {
+      pHp -= mDmg;
+      mHp -= pDmg;
+    }
+    pHp = Math.max(0, pHp); mHp = Math.max(0, mHp);
+    rounds.push({ round:i+1, action, skillName, pDmg, mDmg, pHp, mHp });
+    if (pHp <= 0 || mHp <= 0) break; // 一方死亡停止
+  }
+
+  const won = mHp <= 0;
+  const sd = SPECIES_DATA[pet.species] || {};
+  battleState = { pet, monster, rounds, currentRound:0, won, finished:false, initPHp: pet.stats.hp };
+
+  // 初始化UI
+  document.getElementById('player-avatar').textContent = sd.emoji || '🐾';
+  document.getElementById('battle-pet-name').textContent = pet.name;
+  document.getElementById('monster-avatar').textContent = monster.emoji;
+  document.getElementById('monster-name').textContent = `${monster.name} (Lv.${monster.level})`;
+  document.getElementById('battle-title').textContent = `⚔️ ${pet.name} vs ${monster.name}`;
+  document.getElementById('battle-log').innerHTML = '';
+  document.getElementById('btn-next-round').style.display = '';
+  document.getElementById('btn-next-round').textContent = '▶ 开始战斗';
+  document.getElementById('btn-battle-close').style.display = 'none';
+  document.getElementById('btn-use-potion').style.display = '';
+
+  // 显示当前HP（战斗前状态）
+  _updateBattleHpUI(pet.stats.hp, monster.hp);
+  document.getElementById('battle-modal').classList.add('open');
+}
+
+function _updateBattleHpUI(pHp, mHp) {
+  const { pet, monster } = battleState;
+  const mRatio = Math.max(0, mHp / monster.hp);
+  const pRatio = Math.max(0, pHp / pet.stats.maxHp);
+  document.getElementById('monster-hp-bar').style.width = (mRatio*100)+'%';
+  document.getElementById('player-hp-bar').style.width = (pRatio*100)+'%';
+  document.getElementById('monster-hp-text').textContent = `HP: ${Math.max(0,mHp)} / ${monster.hp}`;
+  document.getElementById('player-hp-text').textContent = `HP: ${Math.max(0,pHp)} / ${pet.stats.maxHp}`;
+  // HP低于30%变红
+  document.getElementById('player-hp-bar').style.background = pRatio < 0.3 ? '#f44336' : '#4caf50';
+}
+
+function battleNextRound() {
+  if (!battleState) return;
+  if (battleState.currentRound >= battleState.rounds.length) { finishBattle(); return; }
+  const r = battleState.rounds[battleState.currentRound++];
+  const log = document.getElementById('battle-log');
+
+  // 我方攻击动画
+  animAttack('player');
+  setTimeout(() => {
+    if (r.mDmg > 0) animAttack('monster');
+  }, 250);
+
+  // 飘字
+  floatDmg('player', r.pDmg, false);
+  if (r.mDmg > 0) setTimeout(() => floatDmg('monster', r.mDmg, false), 300);
+
+  // 技能提升熟练度
+  if (r.action === 'skill') battleState.pet.skill.proficiency = Math.min(100, battleState.pet.skill.proficiency + 1);
+
+  const p1 = document.createElement('p');
+  p1.className = 'player-action';
+  p1.textContent = r.skillName
+    ? `R${r.round} 🌟【${r.skillName}】造成 ${r.pDmg} 伤害！`
+    : `R${r.round} ⚔️ 普攻造成 ${r.pDmg} 伤害！`;
+  log.appendChild(p1);
+  if (r.mDmg > 0) {
+    const p2 = document.createElement('p');
+    p2.className = 'monster-action';
+    p2.textContent = `　　　💥 ${battleState.monster.name} 反击 ${r.mDmg}！`;
+    log.appendChild(p2);
+  }
+  log.scrollTop = log.scrollHeight;
+
+  _updateBattleHpUI(r.pHp, r.mHp);
+
+  if (battleState.currentRound >= battleState.rounds.length) {
+    setTimeout(finishBattle, 500);
+  } else {
+    document.getElementById('btn-next-round').textContent = `▶ 下一回合 (${battleState.currentRound}/${battleState.rounds.length})`;
+  }
+}
+
+function battleSkip() {
+  if (!battleState || battleState.finished) return;
+  // 跳到最后一回合结果
+  const last = battleState.rounds[battleState.rounds.length - 1];
+  if (last) _updateBattleHpUI(last.pHp, last.mHp);
+  battleState.currentRound = battleState.rounds.length;
+  finishBattle();
+}
+
+// 战斗中使用药品
+function usePotionInBattle() {
+  if (!battleState || battleState.finished) return;
+  const potions = POTION_RECIPES.filter(p => (G.player.inventory[p.id]||0) > 0 && p.effect.type === 'hp');
+  if (!potions.length) { toast('没有可用的治疗药水！', 'error'); return; }
+  const p = potions[0];
+  G.player.inventory[p.id]--;
+  const healAmt = Math.round(battleState.pet.stats.maxHp * p.effect.value);
+  const newHp = Math.min(battleState.pet.stats.maxHp, battleState.initPHp + healAmt);
+  battleState.initPHp = newHp;
+  // 更新剩余回合的pHp
+  battleState.rounds = battleState.rounds.map((r,i) => i >= battleState.currentRound ? {...r, pHp: Math.min(battleState.pet.stats.maxHp, r.pHp + healAmt)} : r);
+  floatDmg('monster', healAmt, true);
+  document.getElementById('player-avatar').classList.add('anim-heal');
+  setTimeout(() => document.getElementById('player-avatar').classList.remove('anim-heal'), 600);
+  const log = document.getElementById('battle-log');
+  const p1 = document.createElement('p');
+  p1.className = 'system';
+  p1.textContent = `💊 使用了【${p.name}】，恢复 ${healAmt} HP！`;
+  log.appendChild(p1);
+  log.scrollTop = log.scrollHeight;
+  saveGame();
+  toast(`使用了 ${p.name}，恢复 ${healAmt} HP！`, 'success');
+}
+
+function finishBattle() {
+  if (!battleState || battleState.finished) return;
+  battleState.finished = true;
+  const { pet, monster, won, rounds } = battleState;
+  const log = document.getElementById('battle-log');
+
+  // HP持久化：战斗结束后宠物HP保持最终值
+  const finalPHp = rounds.length > 0 ? rounds[rounds.length-1].pHp : battleState.initPHp;
+  pet.stats.hp = Math.max(0, finalPHp);
+  // 记录下次恢复基准时间
+  if (!pet.regenAt) pet.regenAt = Date.now();
+
+  const expGain = won ? monster.exp : Math.floor(monster.exp/5);
+  const goldGain = won ? monster.gold : 0;
+
+  pet.exp += expGain;
+  pet.evoPoints += won ? 10 : 3;
+  pet.battles++;
+  if (won) pet.wins++;
+  G.player.gold += goldGain;
+  G.player.totalBattles++;
+  if (won) G.player.totalWins++;
+
+  // 图鉴记录
+  if (!G.dex.defeatedMonsters[monster.id]) G.dex.defeatedMonsters[monster.id] = { kills:0 };
+  if (won) G.dex.defeatedMonsters[monster.id].kills++;
+
+  // 升级（升级后满血）
+  while (pet.exp >= expToNextLevel(pet.level) && pet.level < 50) {
+    pet.exp -= expToNextLevel(pet.level);
+    pet.level++;
+    pet.stats.atk += 3; pet.stats.def += 1; pet.stats.maxHp += 20;
+    pet.stats.hp = pet.stats.maxHp; // 升级满血
+    const lv = document.createElement('p');
+    lv.className = 'system';
+    lv.textContent = `🎊 升级！现在是 Lv.${pet.level}！HP全满！`;
+    log.appendChild(lv);
+  }
+
+  checkEvolve(pet.id);
+
+  const sys = document.createElement('p');
+  sys.className = 'system';
+  sys.textContent = won
+    ? `🎉 胜利！EXP+${expGain} 金币+${goldGain} | 剩余HP: ${pet.stats.hp}/${pet.stats.maxHp}`
+    : `💀 失败... EXP+${expGain} | 剩余HP: ${pet.stats.hp}/${pet.stats.maxHp}`;
+  log.appendChild(sys);
+
+  if (pet.stats.hp < pet.stats.maxHp) {
+    const hint = document.createElement('p');
+    hint.className = 'system';
+    hint.textContent = `⏳ HP将自动恢复（约${Math.ceil((pet.stats.maxHp-pet.stats.hp)/pet.stats.maxHp*100)}%丢失，每30秒恢复1%）`;
+    log.appendChild(hint);
+  }
+
+  log.scrollTop = log.scrollHeight;
+  document.getElementById('btn-next-round').style.display = 'none';
+  document.getElementById('btn-use-potion').style.display = 'none';
+  document.getElementById('btn-battle-close').style.display = '';
+
+  saveGame();
+}
+
+function closeBattle() {
+  document.getElementById('battle-modal').classList.remove('open');
+  battleState = null;
+  renderAll();
+}
+
+// ==================== 地图系统 ====================
+function explore(mapId) {
+  const map = MAPS.find(m => m.id === mapId);
+  if (!G.player.unlockedMaps.includes(mapId)) { toast('地图未解锁', 'error'); return; }
+  const pet = G.pets.find(p => p.id === G.player.activePetId);
+  if (!pet || !pet.isHatched) { toast('请先孵化宠物并设为出战', 'error'); return; }
+  if (pet.level < map.minLevel) { toast(`等级不足！需要 Lv.${map.minLevel}`, 'error'); return; }
+
+  // 图鉴：记录探索次数
+  G.dex.exploredMaps[mapId] = (G.dex.exploredMaps[mapId]||0) + 1;
+
+  const roll = Math.random();
+  if (roll < 0.5) {
+    startBattle(mapId);
+  } else if (roll < 0.7) {
+    const cropList = CROPS.map(c=>c.id);
+    const item = pickRandom(cropList);
+    const crop = CROPS.find(c=>c.id===item);
+    G.player.inventory[item] = (G.player.inventory[item]||0) + 2;
+    // 图鉴：发现作物也记录
+    G.dex.harvestedCrops[item] = (G.dex.harvestedCrops[item]||0) + 2;
+    saveGame(); renderAll();
+    toast(`探索发现了 2 个 ${crop.emoji}${crop.name}！`, 'success');
+  } else if (roll < 0.8) {
+    toast('发现了一枚宠物蛋的踪迹，但没有找到...', 'info');
+    saveGame();
+  } else {
+    toast(`在 ${map.name} 溜达了一圈，什么都没发现...`, 'info');
+    saveGame();
+  }
+}
+
+function setActivePet(petId) {
+  G.player.activePetId = petId;
+  saveGame(); renderAll();
+  toast('出战宠物已切换！', 'success');
+}
+
+// ==================== 渲染 ====================
+// showTab 统一定义在文件末尾，此处保留占位注释
+
+// ==================== 图鉴系统 ====================
+let currentDexTab = 'pet';
+
+function showDexTab(tab, btn) {
+  document.querySelectorAll('.dex-tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  currentDexTab = tab;
+  renderDex(tab);
+}
+
+function renderDex(tab) {
+  const el = document.getElementById('dex-content');
+  switch(tab) {
+    case 'pet':     el.innerHTML = renderPetDex(); break;
+    case 'monster': el.innerHTML = renderMonsterDex(); break;
+    case 'crop':    el.innerHTML = renderCropDex(); break;
+    case 'map':     el.innerHTML = renderMapDex(); break;
+    case 'egg':     el.innerHTML = renderEggDex(); break;
+  }
+}
+
+// 已收集到的物种
+function getOwnedSpecies() {
+  return new Set(G.pets.filter(p=>p.isHatched).map(p=>p.species));
+}
+
+// 宠物图鉴
+function renderPetDex() {
+  const owned = getOwnedSpecies();
+  const allSpecies = Object.keys(SPECIES_DATA);
+  const count = allSpecies.filter(s=>owned.has(s)).length;
+  const PET_DESC = {
+    fire_rabbit:  '来自火山地带，天生好斗，擅长火焰攻击。用攻击型作物喂养可强化进化。',
+    water_turtle: '来自深海，防御力极强，被攻击时自动缩入龟壳。适合防御型培养。',
+    wind_bird:    '羽翼轻盈，速度极快，先手能力强。技能攻击威力随熟练度大幅提升。',
+    earth_bear:   '体格壮硕，力量惊人。喂食铁荆棘可大幅提升力量属性。',
+    thunder_fox:  '稀有物种，全身带有雷电气场。双技能使其在战场上如鱼得水。',
+    ice_wolf:     '来自极地，冰霜之息可冻结对手。防御和攻击兼备的稀有宠物。',
+    shadow_cat:   '神出鬼没，暗影突袭造成极高爆发伤害。稀有中的刺客型宠物。',
+    crystal_deer: '水晶体质，光束攻击和治愈技能使其成为全能型稀有宠物。',
+    dragon_pup:   '传说中的龙族幼崽，潜力无限。仅特殊蛋可孵化，成长后战力无双。',
+    phoenix_chick:'不死鸟的后代，可从浴火中重生。特殊蛋专属，稀世珍宝。',
+    unicorn_foal: '独角兽幼驹，圣矛与祝福并用，攻守俱佳的传说级宠物。',
+  };
+  return `
+    <p class="progress-text">进度：${count} / ${allSpecies.length} 种已收集</p>
+    <div class="hp-bar" style="margin-bottom:12px"><div class="hp-fill" style="width:${count/allSpecies.length*100}%;background:#4caf50"></div></div>
+    <div class="dex-grid">
+      ${allSpecies.map(species => {
+        const sd = SPECIES_DATA[species];
+        const isOwned = owned.has(species);
+        const eggType = Object.entries(EGG_SPECIES).find(([,arr])=>arr.includes(species))?.[0] || 'COMMON';
+        const eggLabel = {COMMON:'普通蛋',RARE:'稀有蛋',SPECIAL:'特殊蛋'}[eggType];
+        return `
+        <div class="dex-card ${isOwned?'':'locked'}" onclick="showDexDetail('pet','${species}')">
+          <div class="dex-emoji">${isOwned ? sd.emoji : '❓'}</div>
+          <div class="dex-name">${isOwned ? sd.name : '???'}</div>
+          <div class="dex-meta">${isOwned ? eggLabel : '未获得'}</div>
+          ${isOwned ? `<div class="dex-count">已收集 ${G.pets.filter(p=>p.species===species).length}只</div>` : ''}
+        </div>`;
+      }).join('')}
+    </div>`;
+}
+
+// 怪物图鉴
+function renderMonsterDex() {
+  const defeated = G.dex?.defeatedMonsters || {};
+  const count = Object.keys(defeated).length;
+  const MONSTER_DESC = {
+    wild_rabbit:   '新手森林最常见的野生动物，弱小但速度较快，是初级宠物磨练的好对手。',
+    stone_crab:    '身披坚硬甲壳的螃蟹，防御极高。有小概率掉落稀有蛋碎片。',
+    sand_scorpion: '沙漠中最危险的猎手，毒刺攻击力惊人。高风险高收益。',
+    mountain_bear: '山岭守护者，体型巨大，攻防俱佳。击败它有一定概率获得特殊材料。',
+  };
+  return `
+    <p class="progress-text">进度：${count} / ${MONSTERS.length} 种已遭遇</p>
+    <div class="hp-bar" style="margin-bottom:12px"><div class="hp-fill" style="width:${count/MONSTERS.length*100}%;background:#f44336"></div></div>
+    <div class="dex-grid">
+      ${MONSTERS.map(m => {
+        const met = defeated[m.id];
+        return `
+        <div class="dex-card ${met?'':'locked'}" onclick="showDexDetail('monster','${m.id}')">
+          <div class="dex-emoji">${met ? m.emoji : '❓'}</div>
+          <div class="dex-name">${met ? m.name : '???'}</div>
+          <div class="dex-meta">${met ? `Lv.${m.level} | ${m.map.replace('_1','')}` : '未遭遇'}</div>
+          ${met ? `<div class="dex-count">击败 ${met.kills||0} 次</div>` : ''}
+        </div>`;
+      }).join('')}
+    </div>`;
+}
+
+// 农作物图鉴
+function renderCropDex() {
+  const harvested = G.dex?.harvestedCrops || {};
+  const count = Object.keys(harvested).length;
+  const CROP_EVO_DESC = { ATTACK:'提升攻击/力量，引导宠物向攻击型方向进化', DEFENSE:'提升防御/耐力，引导宠物向防御型方向进化', SKILL:'提升智力/技能熟练度，引导宠物向技能型方向进化' };
+  return `
+    <p class="progress-text">进度：${count} / ${CROPS.length} 种已收割</p>
+    <div class="hp-bar" style="margin-bottom:12px"><div class="hp-fill" style="width:${count/CROPS.length*100}%;background:#ffc107"></div></div>
+    <div class="dex-grid">
+      ${CROPS.map(c => {
+        const isHarvested = !!harvested[c.id];
+        const tagClass = {ATTACK:'tag-attack',DEFENSE:'tag-defense',SKILL:'tag-skill'}[c.type];
+        return `
+        <div class="dex-card ${isHarvested?'':'locked'}" onclick="showDexDetail('crop','${c.id}')">
+          <div class="dex-emoji">${isHarvested ? c.emoji : '❓'}</div>
+          <div class="dex-name">${isHarvested ? c.name : '???'}</div>
+          <div class="dex-meta">${isHarvested ? `<span class="dex-tag ${tagClass}">${c.type}</span>` : '未收割'}</div>
+          ${isHarvested ? `<div class="dex-count">收割 ${harvested[c.id]||0} 个</div>` : ''}
+        </div>`;
+      }).join('')}
+    </div>`;
+}
+
+// 地图图鉴
+function renderMapDex() {
+  const unlocked = G.player.unlockedMaps;
+  const explored = G.dex?.exploredMaps || {};
+  return `
+    <p class="progress-text">进度：${unlocked.length} / ${MAPS.length} 地图已解锁</p>
+    <div class="hp-bar" style="margin-bottom:12px"><div class="hp-fill" style="width:${unlocked.length/MAPS.length*100}%;background:#1976d2"></div></div>
+    <div class="dex-grid">
+      ${MAPS.map(m => {
+        const isUnlocked = unlocked.includes(m.id);
+        const exploreCnt = explored[m.id] || 0;
+        const MAP_DESC = {
+          forest_1: '新手的起点，郁郁葱葱的宁静森林。野生兔子和石甲蟹在此栖息，适合低等级宠物磨练。',
+          desert_1: '炙热的不毛之地，危险的沙漠蝎潜伏其中。解锁需先攻克新手森林。',
+          mountain_1: '险峻的山岭地带，强大的山岭熊守护着珍贵的资源和特殊材料。'
+        };
+        return `
+        <div class="dex-card ${isUnlocked?'':'locked'}" onclick="showDexDetail('map','${m.id}')">
+          <div class="dex-emoji">${m.emoji}</div>
+          <div class="dex-name">${m.name}</div>
+          <div class="dex-meta">${isUnlocked ? `探索 ${exploreCnt} 次` : `需Lv.${m.minLevel}`}</div>
+          ${isUnlocked ? `<div class="dex-count">${m.terrain}</div>` : ''}
+        </div>`;
+      }).join('')}
+    </div>`;
+}
+
+// 宠物蛋图鉴
+function renderEggDex() {
+  const boughtEggs = G.dex?.boughtEggs || {};
+  const EGG_INFO = [
+    { type:'COMMON',  emoji:'🥚', name:'普通蛋',  price:100,  hatch:'1分钟',  desc:'最常见的宠物蛋，可孵化出4种基础宠物。属性适中，适合新手入门。',     color:'#555', species:EGG_SPECIES.COMMON },
+    { type:'RARE',    emoji:'🥚', name:'稀有蛋',  price:500,  hatch:'3分钟',  desc:'稀有宠物蛋，可孵化出4种稀有宠物。初始属性更高，有概率触发稀有进化。', color:'#1565c0', species:EGG_SPECIES.RARE },
+    { type:'SPECIAL', emoji:'🥚', name:'特殊蛋',  price:1000, hatch:'10分钟', desc:'传说级宠物蛋，孵化出的宠物极为稀有强大。稀有进化的必要条件之一。',  color:'#6a1b9a', species:EGG_SPECIES.SPECIAL },
+  ];
+  return `
+    <p class="progress-text">宠物蛋百科</p>
+    <div class="dex-grid">
+      ${EGG_INFO.map(e => {
+        const bought = boughtEggs[e.type] || 0;
+        return `
+        <div class="dex-card" onclick="showDexDetail('egg','${e.type}')" style="border-color:${e.color}">
+          <div class="dex-emoji" style="filter:${bought?'none':'grayscale(80%)'}">🥚</div>
+          <div class="dex-name" style="color:${e.color}">${e.name}</div>
+          <div class="dex-meta">🪙${e.price} | ⏳${e.hatch}</div>
+          <div class="dex-count">购买 ${bought} 次</div>
+        </div>`;
+      }).join('')}
+    </div>`;
+}
+
+// 图鉴详情弹窗
+function showDexDetail(type, id) {
+  let title = '', content = '';
+  const PET_DESC = {
+    fire_rabbit:  '来自火山地带，天生好斗，擅长火焰攻击。用攻击型作物喂养可强化进化。',
+    water_turtle: '来自深海，防御力极强，被攻击时自动缩入龟壳。适合防御型培养。',
+    wind_bird:    '羽翼轻盈，速度极快，先手能力强。技能攻击威力随熟练度大幅提升。',
+    earth_bear:   '体格壮硕，力量惊人。喂食铁荆棘可大幅提升力量属性。',
+    thunder_fox:  '稀有物种，全身带有雷电气场。双技能使其在战场上如鱼得水。',
+    ice_wolf:     '来自极地，冰霜之息可冻结对手。防御和攻击兼备的稀有宠物。',
+    shadow_cat:   '神出鬼没，暗影突袭造成极高爆发伤害。稀有中的刺客型宠物。',
+    crystal_deer: '水晶体质，光束攻击和治愈技能使其成为全能型稀有宠物。',
+    dragon_pup:   '传说中的龙族幼崽，潜力无限。仅特殊蛋可孵化，成长后战力无双。',
+    phoenix_chick:'不死鸟的后代，可从浴火中重生。特殊蛋专属，稀世珍宝。',
+    unicorn_foal: '独角兽幼驹，圣矛与祝福并用，攻守俱佳的传说级宠物。',
+  };
+  const MONSTER_DESC = {
+    wild_rabbit:   '新手森林最常见的野生动物，弱小但速度较快，是初级宠物磨练的好对手。',
+    stone_crab:    '身披坚硬甲壳的螃蟹，防御极高。有小概率掉落稀有蛋碎片。',
+    sand_scorpion: '沙漠中最危险的猎手，毒刺攻击力惊人。高风险高收益。',
+    mountain_bear: '山岭守护者，体型巨大，攻防俱佳。击败它有概率获得特殊材料。',
+  };
+
+  if (type === 'pet') {
+    const sd = SPECIES_DATA[id];
+    if (!sd) return;
+    const owned = getOwnedSpecies().has(id);
+    const eggType = Object.entries(EGG_SPECIES).find(([,arr])=>arr.includes(id))?.[0]||'COMMON';
+    title = owned ? `${sd.emoji} ${sd.name}` : '❓ 未获得';
+    content = owned ? `
+      <div style="text-align:center;font-size:48px;margin:8px 0">${sd.emoji}</div>
+      <p style="margin-bottom:10px;line-height:1.6;color:#a5d6a7">${PET_DESC[id]||'神秘生物，等待探索...'}</p>
+      <div class="divider"></div>
+      <div class="stat-row"><span>技能</span><b>${sd.skill}</b></div>
+      <div class="stat-row"><span>技能类型</span><b><span class="dex-tag tag-${sd.type}">${sd.type}</span></b></div>
+      <div class="stat-row"><span>技能伤害</span><b>${sd.atk}</b></div>
+      <div class="stat-row"><span>孵化来源</span><b>{{EGG_NAMES[eggType]}}</b></div>
+      <div class="stat-row"><span>拥有数量</span><b>${G.pets.filter(p=>p.species===id).length} 只</b></div>
+    `.replace('{{EGG_NAMES[eggType]}}', {COMMON:'普通蛋',RARE:'稀有蛋',SPECIAL:'特殊蛋'}[eggType])
+    : '<p style="color:#a5d6a7;text-align:center;padding:20px">收集此宠物后解锁详情</p>';
+  } else if (type === 'monster') {
+    const m = MONSTERS.find(x=>x.id===id);
+    if (!m) return;
+    const met = G.dex?.defeatedMonsters?.[id];
+    title = met ? `${m.emoji} ${m.name}` : '❓ 未遭遇';
+    content = met ? `
+      <div style="text-align:center;font-size:48px;margin:8px 0">${m.emoji}</div>
+      <p style="margin-bottom:10px;line-height:1.6;color:#a5d6a7">${MONSTER_DESC[id]||'凶猛的野生怪物。'}</p>
+      <div class="divider"></div>
+      <div class="dex-detail-grid">
+        <div class="stat-row"><span>等级</span><b>Lv.${m.level}</b></div>
+        <div class="stat-row"><span>生命值</span><b>${m.hp}</b></div>
+        <div class="stat-row"><span>攻击力</span><b>${m.atk}</b></div>
+        <div class="stat-row"><span>防御力</span><b>${m.def}</b></div>
+        <div class="stat-row"><span>经验奖励</span><b>+${m.exp}</b></div>
+        <div class="stat-row"><span>金币奖励</span><b>+${m.gold}</b></div>
+      </div>
+      <div class="stat-row"><span>出没地图</span><b>${MAPS.find(x=>x.id===m.map)?.name||m.map}</b></div>
+      <div class="stat-row"><span>累计击败</span><b>${met.kills||0} 次</b></div>
+    ` : '<p style="color:#a5d6a7;text-align:center;padding:20px">在地图中遭遇并击败后解锁</p>';
+  } else if (type === 'crop') {
+    const c = CROPS.find(x=>x.id===id);
+    if (!c) return;
+    const harvested = G.dex?.harvestedCrops?.[id];
+    const CROP_DESC = {
+      fire_pepper: '生长在火热土壤中的辣椒，富含能量。喂食后宠物攻击力大幅提升。',
+      iron_thorn:  '全身布满铁刺的植物，力量属性极强。种植时间较长但效果显著。',
+      gold_shield: '金色的盾形菇类，含有丰富的防御素。是培养防御型宠物的最佳选择。',
+      hard_wall:   '极为坚韧的草本植物，能增强宠物的耐力上限和生命值。',
+      lingzhi:     '百年灵芝，蕴含强大的魔力。能够解锁宠物的隐藏技能。',
+      starlight:   '只在夜晚绽放的神秘花朵，能让技能熟练度快速提升。',
+    };
+    const tagClass = {ATTACK:'tag-attack',DEFENSE:'tag-defense',SKILL:'tag-skill'}[c.type];
+    title = `${c.emoji} ${c.name}`;
+    content = `
+      <div style="text-align:center;font-size:48px;margin:8px 0">${c.emoji}</div>
+      <p style="margin-bottom:10px;line-height:1.6;color:#a5d6a7">${CROP_DESC[id]||c.desc}</p>
+      <div class="divider"></div>
+      <div class="stat-row"><span>作物类型</span><b><span class="dex-tag ${tagClass}">${c.type}</span></b></div>
+      <div class="stat-row"><span>每次产量</span><b>${c.yield} 个</b></div>
+      <div class="stat-row"><span>种子价格</span><b>🪙${c.price}</b></div>
+      <div class="stat-row"><span>累计收割</span><b>${harvested||0} 个</b></div>
+      <div class="stat-row"><span>效果</span><b>${c.desc}</b></div>
+    `;
+  } else if (type === 'map') {
+    const m = MAPS.find(x=>x.id===id);
+    if (!m) return;
+    const explored = G.dex?.exploredMaps?.[id]||0;
+    const mapMonsters = MONSTERS.filter(x=>x.map===id);
+    const MAP_DESC = {
+      forest_1:  '新手的起点，郁郁葱葱的宁静森林。野生兔子和石甲蟹在此栖息，适合低等级宠物磨练。',
+      desert_1:  '炙热的不毛之地，危险的沙漠蝎潜伏其中。解锁需先攻克新手森林，推荐5级以上。',
+      mountain_1:'险峻的山岭地带，强大的山岭熊守护着珍贵的资源和特殊材料，推荐12级以上。'
+    };
+    title = `${m.emoji} ${m.name}`;
+    content = `
+      <div style="text-align:center;font-size:48px;margin:8px 0">${m.emoji}</div>
+      <p style="margin-bottom:10px;line-height:1.6;color:#a5d6a7">${MAP_DESC[id]||m.desc}</p>
+      <div class="divider"></div>
+      <div class="stat-row"><span>地形</span><b>${m.terrain}</b></div>
+      <div class="stat-row"><span>推荐等级</span><b>Lv.${m.minLevel}+</b></div>
+      <div class="stat-row"><span>累计探索</span><b>${explored} 次</b></div>
+      <div style="margin-top:8px"><b>出没怪物：</b></div>
+      ${mapMonsters.map(mo=>`<div style="padding:4px 0;color:#a5d6a7">　${mo.emoji} ${mo.name} (Lv.${mo.level})</div>`).join('')}
+    `;
+  } else if (type === 'egg') {
+    const EGG_INFO = {
+      COMMON:  { emoji:'🥚', name:'普通蛋',  price:100,  hatch:'1分钟',  desc:'最常见的宠物蛋，可孵化出4种基础宠物。属性适中，适合新手入门。',     color:'#4caf50', species:EGG_SPECIES.COMMON },
+      RARE:    { emoji:'🥚', name:'稀有蛋',  price:500,  hatch:'3分钟',  desc:'稀有宠物蛋，可孵化出4种稀有宠物。初始属性更高，有概率触发稀有进化。', color:'#1976d2', species:EGG_SPECIES.RARE },
+      SPECIAL: { emoji:'🥚', name:'特殊蛋',  price:1000, hatch:'10分钟', desc:'传说级宠物蛋，孵化出的宠物极为稀有强大。稀有进化的必要条件之一。',  color:'#7b1fa2', species:EGG_SPECIES.SPECIAL },
+    };
+    const e = EGG_INFO[id];
+    if (!e) return;
+    title = e.name;
+    content = `
+      <div style="text-align:center;font-size:48px;margin:8px 0;color:${e.color}">🥚</div>
+      <p style="margin-bottom:10px;line-height:1.6;color:#a5d6a7">${e.desc}</p>
+      <div class="divider"></div>
+      <div class="stat-row"><span>购买价格</span><b>🪙${e.price}</b></div>
+      <div class="stat-row"><span>孵化时间</span><b>${e.hatch}</b></div>
+      <div class="stat-row"><span>累计购买</span><b>${G.dex?.boughtEggs?.[id]||0} 次</b></div>
+      <div style="margin-top:8px"><b>可孵化宠物：</b></div>
+      ${e.species.map(s=>{ const sd=SPECIES_DATA[s]; return `<div style="padding:4px 0;color:#a5d6a7">　${sd.emoji} ${sd.name}</div>`; }).join('')}
+    `;
+  }
+
+  document.getElementById('pet-detail-title').textContent = title;
+  document.getElementById('pet-detail-content').innerHTML = content;
+  document.getElementById('pet-detail-modal').classList.add('open');
+}
+
+function renderAll() {
+  renderTopbar(); renderPets(); renderFarm(); renderMap(); renderProfile();
+}
+
+function renderTopbar() {
+  document.getElementById('gold').textContent = G.player.gold;
+  document.getElementById('gems').textContent = G.player.gems;
+  document.getElementById('plevel').textContent = G.player.level;
+}
+
+function renderPets() {
+  updatePlotStatus();
+  const el = document.getElementById('pet-list');
+  if (!G.pets.length) {
+    el.innerHTML = '<div class="card" style="text-align:center"><div style="font-size:48px">🥚</div><p style="margin-top:8px;color:#a5d6a7">购买宠物蛋开始游戏！</p></div>';
+    return;
+  }
+  el.innerHTML = G.pets.map(pet => {
+    const sd = SPECIES_DATA[pet.species] || {};
+    const emoji = pet.isHatched ? (sd.emoji||'🐾') : '🥚';
+    const hatchLeft = !pet.isHatched && pet.hatchTime > Date.now() ? Math.ceil((pet.hatchTime - Date.now())/1000) : 0;
+    const ep = evoProgress(pet);
+    const isActive = G.player.activePetId === pet.id;
+    const expPct = Math.min(100, Math.round(pet.exp / expToNextLevel(pet.level) * 100));
+    const hpPct = Math.round(pet.stats.hp / pet.stats.maxHp * 100);
+    return `
+    <div class="pet-card" style="${isActive?'border:2px solid #ffd700':''}">
+      <div class="pet-avatar">${emoji}</div>
+      <div class="pet-info">
+        <div class="pet-name">${pet.name} ${isActive?'⭐':''}</div>
+        <div class="pet-meta">Lv.${pet.level} | <span class="badge ${evoColor(pet.evolutionStage)}">${pet.evolutionStage}</span></div>
+        ${pet.isHatched ? `
+        <div style="font-size:11px;color:#a5d6a7;margin-top:4px">
+          ❤️HP ${pet.stats.hp}/${pet.stats.maxHp} &nbsp; ⚔️${pet.stats.atk} &nbsp; 🛡️${pet.stats.def}
+        </div>
+        <div class="hp-bar"><div class="hp-fill" style="width:${hpPct}%"></div></div>
+        <div style="font-size:10px;color:#a5d6a7;margin-top:2px">EXP ${pet.exp}/${expToNextLevel(pet.level)}</div>
+        <div class="exp-bar"><div class="exp-fill" style="width:${expPct}%"></div></div>
+        <div style="font-size:10px;color:#ce93d8;margin-top:2px">进化进度 ${ep}%</div>
+        <div class="evo-bar"><div class="evo-fill" style="width:${ep}%"></div></div>
+        ` : `<div style="color:#ffc107;margin-top:4px">${hatchLeft>0 ? `孵化中... 剩余 ${hatchLeft}s` : '可以孵化了！'}</div>`}
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        ${!pet.isHatched && hatchLeft===0 ? `<button class="btn btn-gold" onclick="hatchEgg('${pet.id}')">孵化</button>` : ''}
+        ${pet.isHatched && !isActive ? `<button class="btn btn-green" onclick="setActivePet('${pet.id}')">出战</button>` : ''}
+        ${pet.isHatched ? `<button class="btn btn-blue" onclick="showPetDetail('${pet.id}')">详情</button>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function showPetDetail(petId) {
+  const pet = G.pets.find(p=>p.id===petId);
+  if (!pet) return;
+  const sd = SPECIES_DATA[pet.species]||{};
+  const crops = CROPS.filter(c => (G.player.inventory[c.id]||0) > 0);
+  document.getElementById('pet-detail-title').textContent = `🐾 ${pet.name} 详情`;
+  document.getElementById('pet-detail-content').innerHTML = `
+    <div style="text-align:center;font-size:48px">${sd.emoji||'🐾'}</div>
+    <div style="text-align:center;margin:8px 0"><span class="badge ${evoColor(pet.evolutionStage)}">${pet.evolutionStage}</span></div>
+    <div class="divider"></div>
+    <div class="grid-2">
+      <div class="stat-row"><span>⚔️ 力量</span><b>${pet.stats.str}</b></div>
+      <div class="stat-row"><span>💨 敏捷</span><b>${pet.stats.agi}</b></div>
+      <div class="stat-row"><span>🧠 智力</span><b>${pet.stats.int}</b></div>
+      <div class="stat-row"><span>🛡️ 耐力</span><b>${pet.stats.end}</b></div>
+      <div class="stat-row"><span>❤️ 生命</span><b>${pet.stats.maxHp}</b></div>
+      <div class="stat-row"><span>💥 攻击</span><b>${pet.stats.atk}</b></div>
+      <div class="stat-row"><span>🛡️ 防御</span><b>${pet.stats.def}</b></div>
+      <div class="stat-row"><span>⚡ 速度</span><b>${pet.stats.spd}</b></div>
+    </div>
+    <div class="divider"></div>
+    <div><b>技能：</b>${pet.skill.name} (熟练度 ${pet.skill.proficiency}%)</div>
+    <div><b>进化点：</b>${pet.evoPoints} | <b>战斗：</b>${pet.battles}次 / 胜利 ${pet.wins}次</div>
+    <div><b>主导喂食：</b>${dominantFeed(pet)}</div>
+    <div class="divider"></div>
+    <div><b>喂食宠物：</b></div>
+    <div class="btn-row" style="flex-wrap:wrap">
+      ${crops.length ? crops.map(c=>`
+        <button class="btn btn-gold" onclick="feedPet('${pet.id}','${c.id}');showPetDetail('${pet.id}')">
+          ${c.emoji}${c.name} (${G.player.inventory[c.id]}个)
+        </button>`).join('') : '<span style="color:#a5d6a7">背包中无作物</span>'}
+    </div>
+  `;
+  document.getElementById('pet-detail-modal').classList.add('open');
+}
+
+function renderFarm() {
+  updatePlotStatus();
+  document.getElementById('farm-unlocked').textContent = G.farm.unlocked;
+  const grid = document.getElementById('farm-grid');
+  grid.innerHTML = G.farm.plots.map((plot, i) => {
+    if (i >= G.farm.unlocked) {
+      return `<div class="plot locked">🔒<div class="plot-label">locked</div></div>`;
+    }
+    let emoji = '🟫', cls = 'empty', label = '空地';
+    if (plot.status === 'planted') { emoji='🌱'; cls='planted'; label='已种'; }
+    else if (plot.status === 'watered') { emoji='💧'; cls='watered'; label='浇水中'; }
+    else if (plot.status === 'ready') { emoji='🌾'; cls='ready'; label='可收割!'; }
+    return `<div class="plot ${cls}" onclick="showPlotAction(${i})">${emoji}<div class="plot-label">${label}</div></div>`;
+  }).join('');
+
+  // 种子商店
+  document.getElementById('seed-shop').innerHTML = CROPS.map(c => `
+    <button class="btn btn-green" onclick="buySeed('${c.id}')">
+      ${c.emoji}${c.name}<br><span style="font-size:11px">×3 🪙${c.price*3} | 库存:${G.player.inventory[c.id+'_seed']||0}</span>
+    </button>`).join('');
+}
+
+function showPlotAction(idx) {
+  const plot = G.farm.plots[idx];
+  const title = `农田 #${idx+1}`;
+  let content = '';
+  if (plot.status === 'empty') {
+    const seedsInBag = CROPS.filter(c => G.player.inventory[c.id+'_seed'] > 0);
+    content = seedsInBag.length
+      ? `<div><b>选择种植：</b></div><div class="btn-row">${seedsInBag.map(c=>`<button class="btn btn-green" onclick="plant(${idx},'${c.id}')">${c.emoji}${c.name} (${G.player.inventory[c.id+'_seed']}颗)</button>`).join('')}</div>`
+      : '<p style="color:#a5d6a7">背包中没有种子，请去商店购买！</p>';
+  } else if (plot.status === 'planted') {
+    content = `<p>已种植：${CROPS.find(c=>c.id===plot.cropId)?.name||'?'}</p><div class="btn-row"><button class="btn btn-blue" onclick="water(${idx})">💧 浇水</button></div>`;
+  } else if (plot.status === 'watered') {
+    content = `<p>浇水中，等待成熟...</p>`;
+  } else if (plot.status === 'ready') {
+    content = `<p>🌾 可以收割了！</p><div class="btn-row"><button class="btn btn-gold" onclick="harvest(${idx})">收割</button></div>`;
+  }
+  document.getElementById('plot-modal-title').textContent = title;
+  document.getElementById('plot-modal-content').innerHTML = content;
+  document.getElementById('plot-modal').classList.add('open');
+}
+
+function renderMap() {
+  const el = document.getElementById('map-areas');
+  el.innerHTML = MAPS.map(map => {
+    const unlocked = G.player.unlockedMaps.includes(map.id);
+    const pet = G.pets.find(p=>p.id===G.player.activePetId);
+    const canExplore = unlocked && pet && pet.isHatched && pet.level >= map.minLevel;
+    return `
+    <div class="map-area" style="${!unlocked?'opacity:0.5':''}">
+      <div class="map-emoji">${map.emoji}</div>
+      <div class="map-info">
+        <div class="map-name">${map.name}</div>
+        <div class="map-desc">${map.desc}</div>
+        <div class="map-desc">推荐等级: Lv.${map.minLevel}+</div>
+      </div>
+      <div>
+        ${unlocked
+          ? `<button class="btn ${canExplore?'btn-green':'btn-red'}" onclick="explore('${map.id}')" ${canExplore?'':'disabled'}>探索</button>`
+          : `<button class="btn btn-gold" onclick="unlockMap('${map.id}')">🔓解锁</button>`}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function unlockMap(mapId) {
+  const map = MAPS.find(m=>m.id===mapId);
+  const pet = G.pets.find(p=>p.id===G.player.activePetId);
+  if (!pet || pet.level < map.minLevel) { toast(`需要 Lv.${map.minLevel} 宠物才能解锁`, 'error'); return; }
+  const prevIdx = MAPS.findIndex(m=>m.id===mapId) - 1;
+  if (prevIdx >= 0 && !G.player.unlockedMaps.includes(MAPS[prevIdx].id)) { toast('请先解锁前一个地图', 'error'); return; }
+  G.player.unlockedMaps.push(mapId);
+  saveGame(); renderMap();
+  toast(`🗺️ 解锁了 ${map.name}！`, 'success');
+}
+
+function renderProfile() {
+  document.getElementById('profile-info').innerHTML = `
+    <div class="stat-row"><span>玩家ID</span><span style="font-size:11px">${G.player.id}</span></div>
+    <div class="stat-row"><span>🪙 金币</span><b>${G.player.gold}</b></div>
+    <div class="stat-row"><span>💎 宝石</span><b>${G.player.gems}</b></div>
+    <div class="stat-row"><span>🥚 宠物数</span><b>${G.pets.length}</b></div>
+    <div class="stat-row"><span>⚔️ 总战斗</span><b>${G.player.totalBattles}</b></div>
+    <div class="stat-row"><span>🏆 总胜利</span><b>${G.player.totalWins}</b></div>
+    <div class="stat-row"><span>📊 胜率</span><b>${G.player.totalBattles>0?(G.player.totalWins/G.player.totalBattles*100).toFixed(1)+'%':'--'}</b></div>
+  `;
+  const inv = G.player.inventory;
+  const keys = Object.keys(inv).filter(k=>inv[k]>0);
+  document.getElementById('inventory-list').innerHTML = keys.length
+    ? `<div class="btn-row" style="flex-wrap:wrap">${keys.map(k=>{
+        const crop = CROPS.find(c=>c.id===k||c.id+'_seed'===k);
+        const label = k.endsWith('_seed') ? (crop?.name||k)+'种子' : (crop?.emoji||'')+' '+(crop?.name||k);
+        return `<span style="background:#2e7d32;padding:4px 10px;border-radius:6px;font-size:13px">${label} ×${inv[k]}</span>`;
+      }).join('')}</div>`
+    : '<p style="color:#a5d6a7">背包为空</p>';
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+// ==================== 炼药系统 ====================
+const POTION_RECIPES = [
+  { id:'potion_hp_s',   name:'初级治疗药水', emoji:'🧪', type:'hp',  badgeClass:'potion-hp',
+    desc:'恢复 30% 最大HP', effect:{type:'hp',value:0.3},
+    ingredients:{ lingzhi:1 } },
+  { id:'potion_hp_m',   name:'高级治疗药水', emoji:'💊', type:'hp',  badgeClass:'potion-hp',
+    desc:'恢复 70% 最大HP', effect:{type:'hp',value:0.7},
+    ingredients:{ lingzhi:1, gold_shield:1 } },
+  { id:'potion_hp_l',   name:'满血仙丹',     emoji:'🌟', type:'hp',  badgeClass:'potion-full',
+    desc:'完全恢复 HP',      effect:{type:'hp',value:1.0},
+    ingredients:{ starlight:1, lingzhi:1 } },
+  { id:'potion_atk_s',  name:'攻击药水',     emoji:'🔴', type:'atk', badgeClass:'potion-atk',
+    desc:'永久+5 攻击力',    effect:{type:'atk',value:5},
+    ingredients:{ fire_pepper:2 } },
+  { id:'potion_atk_m',  name:'烈火战药',     emoji:'🔥', type:'atk', badgeClass:'potion-atk',
+    desc:'永久+15 攻击力',   effect:{type:'atk',value:15},
+    ingredients:{ iron_thorn:1, fire_pepper:1 } },
+  { id:'potion_def_s',  name:'防御药水',     emoji:'🔵', type:'def', badgeClass:'potion-def',
+    desc:'永久+8 防御力',    effect:{type:'def',value:8},
+    ingredients:{ gold_shield:2 } },
+  { id:'potion_def_m',  name:'铁壁战药',     emoji:'🛡️', type:'def', badgeClass:'potion-def',
+    desc:'永久+20 防御+50HP',effect:{type:'def',value:20, hp:50},
+    ingredients:{ hard_wall:1, gold_shield:1 } },
+];
+
+function renderAlchemy() {
+  const inv = G.player.inventory;
+  // 配方列表
+  document.getElementById('alchemy-recipes').innerHTML = POTION_RECIPES.map(recipe => {
+    const ingredientList = Object.entries(recipe.ingredients);
+    const canCraft = ingredientList.every(([id,qty]) => (inv[id]||0) >= qty);
+    const ingredientStr = ingredientList.map(([id,qty]) => {
+      const c = CROPS.find(x=>x.id===id);
+      return `${c?c.emoji:''}${c?c.name:id} ×${qty}（库存:${inv[id]||0}）`;
+    }).join(' + ');
+    return `
+    <div class="recipe-card">
+      <div class="recipe-title">${recipe.emoji} ${recipe.name} <span class="potion-badge ${recipe.badgeClass}">${recipe.desc}</span></div>
+      <div class="recipe-ingredients">材料：${ingredientStr}</div>
+      <button class="btn ${canCraft?'btn-gold':'btn-red'}" onclick="craftPotion('${recipe.id}')" ${canCraft?'':'disabled'}>
+        ${canCraft?'✅ 合成':'❌ 材料不足'}（库存：${inv[recipe.id]||0}）
+      </button>
+    </div>`;
+  }).join('');
+
+  // 药品库
+  const potions = POTION_RECIPES.filter(p => (inv[p.id]||0) > 0);
+  document.getElementById('potion-stock').innerHTML = potions.length
+    ? potions.map(p => `
+      <div style="display:flex;align-items:center;gap:12px;padding:10px;background:#2e3e1a;border-radius:8px;margin-bottom:8px">
+        <span style="font-size:28px">${p.emoji}</span>
+        <div style="flex:1">
+          <div style="font-weight:bold">${p.name} <span class="potion-badge ${p.badgeClass}">${p.desc}</span></div>
+          <div style="font-size:12px;color:#a5d6a7">库存：${inv[p.id]} 瓶</div>
+        </div>
+        <button class="btn btn-green" onclick="usePotion('${p.id}')">使用</button>
+      </div>`).join('')
+    : '<p style="color:#a5d6a7">暂无药品，去炼药工坊合成！</p>';
+}
+
+function craftPotion(recipeId) {
+  const recipe = POTION_RECIPES.find(r => r.id === recipeId);
+  if (!recipe) return;
+  const inv = G.player.inventory;
+  const ok = Object.entries(recipe.ingredients).every(([id,qty]) => (inv[id]||0) >= qty);
+  if (!ok) { toast('材料不足！', 'error'); return; }
+  Object.entries(recipe.ingredients).forEach(([id,qty]) => {
+    inv[id] = (inv[id]||0) - qty;
+    if (inv[id] <= 0) delete inv[id];
+  });
+  inv[recipe.id] = (inv[recipe.id]||0) + 1;
+  saveGame(); renderAlchemy();
+  toast(`✅ 合成了 ${recipe.name}！`, 'success');
+}
+
+function usePotion(recipeId) {
+  const recipe = POTION_RECIPES.find(r => r.id === recipeId);
+  if (!recipe) return;
+  const pet = G.pets.find(p => p.id === G.player.activePetId);
+  if (!pet || !pet.isHatched) { toast('请先设置出战宠物', 'error'); return; }
+  if ((G.player.inventory[recipeId]||0) <= 0) { toast('药品不足', 'error'); return; }
+  G.player.inventory[recipeId]--;
+  if (!G.player.inventory[recipeId]) delete G.player.inventory[recipeId];
+
+  const eff = recipe.effect;
+  if (eff.type === 'hp') {
+    const heal = Math.round(pet.stats.maxHp * eff.value);
+    pet.stats.hp = Math.min(pet.stats.maxHp, pet.stats.hp + heal);
+    toast(`💚 ${pet.name} 恢复了 ${heal} HP（${pet.stats.hp}/${pet.stats.maxHp}）`, 'success');
+  } else if (eff.type === 'atk') {
+    pet.stats.atk += eff.value;
+    toast(`⚔️ ${pet.name} 攻击力+${eff.value}（现在：${pet.stats.atk}）`, 'success');
+  } else if (eff.type === 'def') {
+    pet.stats.def += eff.value;
+    if (eff.hp) { pet.stats.maxHp += eff.hp; pet.stats.hp = Math.min(pet.stats.maxHp, pet.stats.hp + eff.hp); }
+    toast(`🛡️ ${pet.name} 防御+${eff.value}${eff.hp?` HP+${eff.hp}`:''}`, 'success');
+  }
+  saveGame(); renderAlchemy(); renderPets();
+}
+
+// ==================== HP 缓慢恢复系统 ====================
+function tickHpRegen() {
+  let changed = false;
+  G.pets.forEach(pet => {
+    if (!pet.isHatched || pet.stats.hp >= pet.stats.maxHp) return;
+    // 每次 tick 恢复 1% maxHp，每30秒 tick 一次
+    const regenAmt = Math.max(1, Math.round(pet.stats.maxHp * 0.01));
+    pet.stats.hp = Math.min(pet.stats.maxHp, pet.stats.hp + regenAmt);
+    changed = true;
+  });
+  if (changed) { saveGame(); renderPets(); }
+}
+
+// ==================== 渲染入口扩展 ====================
+const _origShowTab = showTab;
+function showTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('#nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  event.target.classList.add('active');
+  if (name === 'farm') renderFarm();
+  if (name === 'dex') renderDex('pet');
+  if (name === 'alchemy') renderAlchemy();
+}
+
+// 定时任务：孵化刷新 5s、作物刷新 5s、HP恢复 30s
+setInterval(() => { renderPets(); updatePlotStatus(); renderFarm(); }, 5000);
+setInterval(tickHpRegen, 30000);
+
+// 初始化
+renderAll();
+renderAlchemy();
+</script>
+</body>
+</html>
